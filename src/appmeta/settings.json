@@ -1,0 +1,101 @@
+{
+  "format_version": 1,
+  "version": 1,
+  "fields": {
+    "interval": {
+      "type": "enum",
+      "label": "Check every",
+      "description": "How often the status pages are read.",
+      "default": "2",
+      "options": [
+        { "value": "1", "label": "1 minute" },
+        { "value": "2", "label": "2 minutes" },
+        { "value": "5", "label": "5 minutes" },
+        { "value": "10", "label": "10 minutes" }
+      ]
+    },
+    "sound": {
+      "type": "boolean",
+      "label": "Sound on outage",
+      "description": "A short sound when a service goes down, and another when it is back up.",
+      "default": true
+    },
+    "light": {
+      "type": "boolean",
+      "label": "Blink status light",
+      "description": "Blink the status light red when a service goes down, green when it is back.",
+      "default": false
+    },
+    "code": {
+      "type": "group",
+      "label": "Code and hosting",
+      "fields": {
+        "github": { "type": "boolean", "label": "GitHub", "default": true },
+        "cloudflare": { "type": "boolean", "label": "Cloudflare", "default": true },
+        "vercel": { "type": "boolean", "label": "Vercel", "default": true },
+        "netlify": { "type": "boolean", "label": "Netlify", "default": false },
+        "npm": { "type": "boolean", "label": "npm", "default": true },
+        "docker": { "type": "boolean", "label": "Docker", "default": false },
+        "digitalocean": { "type": "boolean", "label": "DigitalOcean", "default": false },
+        "supabase": { "type": "boolean", "label": "Supabase", "default": false },
+        "flyio": { "type": "boolean", "label": "Fly.io", "default": false },
+        "render": { "type": "boolean", "label": "Render", "default": false },
+        "sentry": { "type": "boolean", "label": "Sentry", "default": false },
+        "bitbucket": { "type": "boolean", "label": "Bitbucket", "default": false }
+      }
+    },
+    "ai": {
+      "type": "group",
+      "label": "AI",
+      "fields": {
+        "openai": { "type": "boolean", "label": "OpenAI", "default": true },
+        "claude": { "type": "boolean", "label": "Claude", "default": true },
+        "mistral": { "type": "boolean", "label": "Mistral", "default": false },
+        "perplexity": { "type": "boolean", "label": "Perplexity", "default": false },
+        "replit": { "type": "boolean", "label": "Replit", "default": false }
+      }
+    },
+    "work": {
+      "type": "group",
+      "label": "Work tools",
+      "fields": {
+        "slack": { "type": "boolean", "label": "Slack", "default": true },
+        "zoom": { "type": "boolean", "label": "Zoom", "default": true },
+        "discord": { "type": "boolean", "label": "Discord", "default": false },
+        "notion": { "type": "boolean", "label": "Notion", "default": false },
+        "linear": { "type": "boolean", "label": "Linear", "default": false },
+        "figma": { "type": "boolean", "label": "Figma", "default": false },
+        "jira": { "type": "boolean", "label": "Jira", "default": false },
+        "confluence": { "type": "boolean", "label": "Confluence", "default": false },
+        "trello": { "type": "boolean", "label": "Trello", "default": false },
+        "asana": { "type": "boolean", "label": "Asana", "default": false },
+        "airtable": { "type": "boolean", "label": "Airtable", "default": false },
+        "miro": { "type": "boolean", "label": "Miro", "default": false },
+        "canva": { "type": "boolean", "label": "Canva", "default": false },
+        "dropbox": { "type": "boolean", "label": "Dropbox", "default": false },
+        "onepassword": { "type": "boolean", "label": "1Password", "default": false },
+        "postman": { "type": "boolean", "label": "Postman", "default": false }
+      }
+    },
+    "more": {
+      "type": "group",
+      "label": "More services",
+      "fields": {
+        "reddit": { "type": "boolean", "label": "Reddit", "default": false },
+        "twitch": { "type": "boolean", "label": "Twitch", "default": false },
+        "shopify": { "type": "boolean", "label": "Shopify", "default": false },
+        "twilio": { "type": "boolean", "label": "Twilio", "default": false },
+        "cloudinary": { "type": "boolean", "label": "Cloudinary", "default": false }
+      }
+    },
+    "custom": {
+      "type": "group",
+      "label": "Your own status page",
+      "description": "Any status page made with Atlassian Statuspage or incident.io, such as your company's.",
+      "fields": {
+        "name": { "type": "string", "label": "Name", "description": "Up to 12 letters, as the BUSY Bar shows it.", "default": "", "max_length": 12 },
+        "url": { "type": "string", "label": "Address", "description": "For example https://status.example.com", "default": "", "max_length": 64 }
+      }
+    }
+  }
+}
