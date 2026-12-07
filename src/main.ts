@@ -382,6 +382,7 @@ class App {
 
   private onInput(event: BusyInputEvent): void {
     if (this.stopped) return;
+    if (event.key === "back" && event.action === "short") this.screen.reset();
     if (this.banner) {
       // Any press just dismisses the banner.
       if (event.key === "encoder" || event.action === "short") {

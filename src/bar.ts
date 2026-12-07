@@ -69,6 +69,14 @@ export class Screen {
     void this.flush();
   }
 
+  /**
+   * Forgets what was sent: the next frame is sent whole. Firmware 1.3.1 clears the app's screen on a short Back, and
+   * a frame of only the changed elements would leave the rest blank.
+   */
+  reset(): void {
+    this.sent = new Map();
+  }
+
   /** Stops drawing. The BUSY Bar removes the app's elements itself once the app ends. */
   close(): void {
     this.closed = true;
