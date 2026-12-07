@@ -2,7 +2,7 @@
   "format_version": 1,
   "id": "io.github.jacks0n23.statuscheck",
   "name": "Status Check",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "api_version": "27.14.0",
   "description": "Is it down, or is it me? Live status of GitHub, Cloudflare, OpenAI, Claude, Slack and more.",
   "author": "Jacks0N23"
