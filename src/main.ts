@@ -23,6 +23,9 @@ const INCIDENT_TTL_MS = 10 * 60_000;
 /** "For 12m" on screen is kept fresh this often. */
 const CLOCK_MS = 30_000;
 
+/** Where the order the person put the services in is kept: their ids, comma separated. */
+const ORDER_KEY = "order";
+
 const SOUND_DOWN = "shared/calendar_event_starts.snd";
 const SOUND_BACK = "shared/calendar_reminder_ends.snd";
 
@@ -71,11 +74,46 @@ async function loadOptions(): Promise<Options> {
 
   const minutes = Number(values?.interval ?? "2");
   return {
-    services,
+    services: arrange(services),
     intervalMs: (Number.isFinite(minutes) && minutes > 0 ? minutes : 2) * 60_000,
     sound: bool(values?.sound, true),
     light: bool(values?.light, false),
   };
+}
+
+/** The ids in the order the person last left them, or none while they never moved one. */
+function savedOrder(): string[] {
+  try {
+    const text = localStorage.getItem(ORDER_KEY);
+    return text ? text.split(",").filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The services in the person's order; one they never placed (newly chosen in Setup) goes last, in the default order. */
+function arrange(services: Service[]): Service[] {
+  const order = savedOrder();
+  if (order.length === 0) return services;
+  const rank = (service: Service, i: number): number => {
+    const at = order.indexOf(service.id);
+    return at >= 0 ? at : order.length + i;
+  };
+  return services
+    .map((service, i) => ({ service, key: rank(service, i) }))
+    .sort((a, b) => a.key - b.key)
+    .map((entry) => entry.service);
+}
+
+/** Keeps the new order. Services switched off in Setup keep their place after the shown ones, for when they come back. */
+function saveOrder(services: readonly Service[]): void {
+  const ids = services.map((s) => s.id);
+  const text = [...ids, ...savedOrder().filter((id) => !ids.includes(id))].join(",");
+  try {
+    if (localStorage.getItem(ORDER_KEY) !== text) localStorage.setItem(ORDER_KEY, text);
+  } catch (err) {
+    report(err);
+  }
 }
 
 function wait(ms: number): Promise<void> {
@@ -91,6 +129,8 @@ class App {
   private progress: number | undefined;
   private banner: Banner | undefined;
   private led: string | undefined;
+  /** While a service is picked up: the order before, to put back if the person cancels with Back. */
+  private beforeMove: Watch[] | undefined;
 
   private checking = false;
   private firstRound = true;
@@ -232,6 +272,7 @@ class App {
     if (view.kind !== "overview") {
       this.idle = setTimeout(() => {
         this.idle = undefined;
+        if (this.view.kind === "move") this.endMove(true);
         this.view = { kind: "overview" };
         this.draw();
       }, IDLE_MS);
@@ -259,7 +300,20 @@ class App {
       return;
     }
 
+    if (this.view.kind === "move") {
+      this.onMoveInput(event, this.view.index);
+      return;
+    }
+
     const count = this.watches.length;
+    // Holding OK picks the shown service up, to carry it to another place in the list with the wheel.
+    if (event.key === "ok" && event.action === "long" && count > 1) {
+      const index = this.view.kind === "overview" ? this.shownIndex() : this.view.index;
+      this.beforeMove = this.watches;
+      this.setView({ kind: "move", index });
+      return;
+    }
+
     if (event.key === "encoder") {
       if (count === 0) return;
       const from = this.view.kind === "overview" ? this.shownIndex() - event.delta : this.view.index;
@@ -287,6 +341,38 @@ class App {
         else this.stop();
         break;
     }
+  }
+
+  /** While a service is picked up: the wheel moves it, OK or Start puts it down, Back puts everything back. */
+  private onMoveInput(event: BusyInputEvent, index: number): void {
+    if (event.key === "encoder") {
+      const to = index + event.delta;
+      if (to < 0 || to >= this.watches.length) return;
+      // A new array, not a change in place: a round of checks may be going through the old one.
+      const next = [...this.watches];
+      [next[index], next[to]] = [next[to], next[index]];
+      this.watches = next;
+      this.setView({ kind: "move", index: to });
+      return;
+    }
+    // The release of the long press that picked the service up comes here too: only a new press counts.
+    if (event.action !== "short") return;
+    if (event.key === "back") {
+      const watch = this.watches[index];
+      this.endMove(false);
+      this.setView({ kind: "browse", index: Math.max(0, this.watches.indexOf(watch)) });
+    } else {
+      this.endMove(true);
+      this.setView({ kind: "browse", index });
+    }
+  }
+
+  /** Puts the picked-up service down: keeps the new order, or brings the old one back. */
+  private endMove(keep: boolean): void {
+    const before = this.beforeMove;
+    this.beforeMove = undefined;
+    if (!keep && before) this.watches = before;
+    else if (keep && !(before && before.every((w, i) => this.watches[i] === w))) saveOrder(this.watches.map((w) => w.service));
   }
 
   /** Releases every timer and the input handler: with nothing left, the app ends and the BUSY Bar takes the screen. */

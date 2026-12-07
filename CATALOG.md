@@ -7,6 +7,7 @@ Your build fails, Claude stops answering, a deploy hangs, a call drops. Before y
 - **All good**: a green check and how many services are up.
 - **A problem**: the service in its brand color, Degraded, Outage or Down, and for how long. With several problems, the worst comes first and the others follow every few seconds.
 - **The incident**: press OK and the title from the status page scrolls by, such as "Elevated error rates on the API".
+- **Your order**: hold OK to pick a service up, turn the wheel to move it, press to put it down. The list keeps your order.
 - **The back screen** lists every service for the people around you, problems on top, so the team stops asking "is it just me?".
 - When a service goes down or comes back while you work, a short banner and a sound tell you once. The status light can blink too, if you turn it on.
 - Planned maintenance is shown with a clock and does not count as a problem.

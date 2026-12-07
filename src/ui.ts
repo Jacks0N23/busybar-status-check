@@ -22,7 +22,9 @@ export interface Watch {
 export type View =
   | { readonly kind: "overview" }
   | { readonly kind: "browse"; readonly index: number }
-  | { readonly kind: "detail"; readonly index: number; readonly from: "overview" | "browse" };
+  | { readonly kind: "detail"; readonly index: number; readonly from: "overview" | "browse" }
+  /** The service at `index` is picked up: the wheel carries it up and down the list. */
+  | { readonly kind: "move"; readonly index: number };
 
 /** A one-time banner over the front display: a service went down or came back. */
 export interface Banner {
@@ -198,6 +200,20 @@ function browse(state: State, index: number): Element[] {
   return [...card(kind, watch.service.name, watch.service.color, second, WHITE), ...scrollbar(index, state.watches.length)];
 }
 
+/** A picked-up service: lit from behind, its place in the list on the second line, as the wheel moves it. */
+function move(state: State, index: number): Element[] {
+  const watch = state.watches[index];
+  const total = state.watches.length;
+  const arrows = index === 0 ? "v" : index === total - 1 ? "^" : "^v";
+  return [
+    { id: "f_lift", type: "rectangle", x: 0, y: 0, width: 71, height: 16, fill: "solid", fill_colors: ["#FFFFFF26"], border_width: 0 },
+    { ...icon("f_icon", levelOf(watch), "front", 1, 2), z_index: 1 },
+    { ...text("f_line1", watch.service.name, TEXT_X, LINE_1, "small", watch.service.color), z_index: 1 },
+    { ...text("f_line2", `${arrows} ${index + 1} of ${total}`, TEXT_X, LINE_2, "small", WHITE), z_index: 1 },
+    ...scrollbar(index, total),
+  ];
+}
+
 /** The incident title, scrolled when it does not fit, under the service's name. */
 function detail(state: State, index: number): Element[] {
   const watch = state.watches[index];
@@ -289,6 +305,7 @@ export function frame(state: State): Element[] {
   if (state.banner) front = banner(state.banner);
   else if (state.view.kind === "browse") front = browse(state, state.view.index);
   else if (state.view.kind === "detail") front = detail(state, state.view.index);
+  else if (state.view.kind === "move") front = move(state, state.view.index);
   else front = overview(state);
   return [...front, ...back(state)];
 }

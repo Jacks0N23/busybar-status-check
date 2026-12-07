@@ -17,6 +17,7 @@ Is it down, or is it me? Status Check reads the public status pages of GitHub, C
 - **Start**: Checks every status page now
 - **Wheel turn**: Goes through your services one by one
 - **Wheel press**: Shows the incident title; press again to go back
+- **Hold wheel press**: Picks the shown service up; turn the wheel to move it in the list, press to put it down (Back cancels). The order is kept
 - **Back**: Back to the overview, or quits the app
 
 When a service goes down or comes back while the app runs, a short banner and a sound tell you once. Choose the services, how often to check, the sound and the status light in Setup, on the BUSY Bar or in its web page.
