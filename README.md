@@ -11,6 +11,7 @@ Is it down, or is it me? Status Check reads the public status pages of GitHub, C
 <img src="screenshots/front-5@8x.png" width="576" alt="Status Check, the front display">
 <img src="screenshots/back-1@8x.png" width="480" alt="Status Check, the back display">
 <img src="screenshots/back-2@8x.png" width="480" alt="Status Check, the back display">
+<img src="screenshots/back-3@8x.png" width="480" alt="Status Check, the back display">
 
 ## How to use
 
