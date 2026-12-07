@@ -2,7 +2,7 @@
 
 # Status Check
 
-Is it down, or is it me? Status Check reads the public status pages of GitHub, Cloudflare, OpenAI, Claude, Slack, Zoom and 32 more services, plus your own, and shows on your BUSY Bar whether they are up. A problem shows in the service's color with how long it has lasted; the back screen lists every service for the people around you.
+Is it down, or is it me? Status Check reads the public status pages of GitHub, Cloudflare, OpenAI, Claude, Slack, Zoom and 35 more services, AWS, Google Cloud and Azure among them, plus your own, and shows on your BUSY Bar whether they are up. A problem shows in the service's color with how long it has lasted; the back screen lists every service for the people around you.
 
 <img src="screenshots/front-1@8x.png" width="576" alt="Status Check, the front display">
 <img src="screenshots/front-2@8x.png" width="576" alt="Status Check, the front display">
@@ -22,6 +22,14 @@ Is it down, or is it me? Status Check reads the public status pages of GitHub, C
 
 When a service goes down or comes back while the app runs, a short banner and a sound tell you once. Choose the services, how often to check, the sound and the status light in Setup, on the BUSY Bar or in its web page.
 
+## When a check fails, and old incidents
+
+- If a status page does not answer, the last known status stays on screen. The app tries again after 30 seconds, then waits twice as long after each failure, up to 30 minutes; a success brings it back to the regular interval.
+- A status not confirmed for 15 minutes, or for three checks if you check less often, is old: it is dimmed on the front, the back screen shows "old" and how long ago it was read, and its detail starts with "Last answer 25m ago".
+- The last statuses are kept on the BUSY Bar (in the app's `localStorage`, a few KB at most, saved when a status changes and otherwise at most every 10 minutes) and shown at once on the next launch, dimmed if they are old by then. A change between two launches makes no banner or sound.
+- A minor incident open for more than 3 days is long-running: the service counts as up, shows "Up, known 26d", and the incident stays in its detail. Major and critical incidents always count. For AWS, Google Cloud and Azure, whose events are about one region or product, an event of any level that has lasted more than 3 days is long-running.
+- AWS, Google Cloud and Azure are off by default and read at most every 5 minutes, whatever "Check every" says: the AWS and Google Cloud feeds are 200–300 KB. The app reads them as a stream and keeps only a few fields of each event, so they do not strain the BUSY Bar's memory.
+
 ## Settings
 
 Change them in the BUSY Bar's local web interface.
@@ -30,6 +38,7 @@ Change them in the BUSY Bar's local web interface.
 - **Sound on outage**: A short sound when a service goes down, and another when it is back up. Default: on.
 - **Blink status light**: Blink the status light red when a service goes down, green when it is back. Default: off.
 - **Code and hosting**
+- **Cloud**: Public feeds of the cloud providers. They are big, so the BUSY Bar reads them at most every 5 minutes.
 - **AI**
 - **Work tools**
 - **More services**
@@ -39,6 +48,7 @@ Change them in the BUSY Bar's local web interface.
 
 ```sh
 npm ci
+npm test              # the parsers and rules, on Node 24, with recorded answers in tests/fixtures
 npm run build         # dist/io.github.jacks0n23.statuscheck.tgz
 npm run app:install   # on a BUSY Bar connected over USB
 ```
