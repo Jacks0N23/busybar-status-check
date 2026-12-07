@@ -4,7 +4,7 @@
  * Front (color, 12×12): a disc in three tones of one hue, lit from the top right as the BUSY design guidelines ask,
  * with a white symbol on it. Back (16 grays, 7×7): one shape per status, white for a problem, gray when all is well.
  */
-import type { Level } from "./status.ts";
+import type { Level } from "./rules.ts";
 
 export type IconKind = Level | "pending";
 
@@ -139,13 +139,23 @@ function xpm(rows: readonly string[], colors: Record<string, string>): string {
 
 const cache = new Map<string, string>();
 
-/** The 12×12 front icon for a status. */
-export function frontIcon(kind: IconKind): string {
-  const key = `f:${kind}`;
+/** The color at 40 % of its brightness: a dimmed icon stands for a status that is no longer current. */
+function darken(hex: string): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  const part = (shift: number): string => Math.round(((n >> shift) & 0xff) * 0.4).toString(16).padStart(2, "0");
+  return `#${part(16)}${part(8)}${part(0)}`;
+}
+
+/** The 12×12 front icon for a status; `dim` for a status that is no longer current. */
+export function frontIcon(kind: IconKind, dim = false): string {
+  const key = `f:${kind}:${dim ? 1 : 0}`;
   const hit = cache.get(key);
   if (hit) return hit;
 
-  const p = FRONT[kind];
+  const base = FRONT[kind];
+  const p = dim
+    ? { ...base, light: darken(base.light), base: darken(base.base), dark: darken(base.dark), glyph: darken(base.glyph) }
+    : base;
   const glyph = GLYPHS[p.shape];
   const rows: string[] = [];
   for (let y = 0; y < 12; y++) {

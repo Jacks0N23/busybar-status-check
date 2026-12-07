@@ -44,6 +44,16 @@
         "bitbucket": { "type": "boolean", "label": "Bitbucket", "default": false }
       }
     },
+    "cloud": {
+      "type": "group",
+      "label": "Cloud",
+      "description": "Public feeds of the cloud providers. They are big, so the BUSY Bar reads them at most every 5 minutes.",
+      "fields": {
+        "aws": { "type": "boolean", "label": "AWS", "default": false },
+        "gcp": { "type": "boolean", "label": "Google Cloud", "default": false },
+        "azure": { "type": "boolean", "label": "Azure", "default": false }
+      }
+    },
     "ai": {
       "type": "group",
       "label": "AI",

@@ -1,12 +1,13 @@
 {
   "name": "status-check",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Is it down, or is it me? Live status of GitHub, Cloudflare, OpenAI, Claude, Slack and more.",
   "author": "Jacks0N23",
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
+    "test": "node --test tests/*.test.ts",
     "build": "busy-cli build",
     "app:install": "busy-cli app install",
     "app:uninstall": "busy-cli app uninstall",

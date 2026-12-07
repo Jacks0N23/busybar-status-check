@@ -4,19 +4,29 @@
  */
 import type { Element } from "./bar.ts";
 import { backIcon, frontIcon, type IconKind } from "./icons.ts";
+import { isStale, SEVERITY, type Incident, type Level, type Reading } from "./rules.ts";
 import type { Service } from "./services.ts";
-import { SEVERITY, type Incident, type Level, type Reading } from "./status.ts";
+import type { PageMemo } from "./status.ts";
 
 /** One watched service and what is known about it. */
 export interface Watch {
   readonly service: Service;
-  /** Undefined until its page answered for the first time. */
+  /** How often its page is read, ms. */
+  readonly intervalMs: number;
+  /** Undefined until its page answered once, in this launch or a saved one. */
   reading?: Reading;
-  incident?: Incident;
-  /** When the incident title was read, Unix ms. */
-  incidentAt?: number;
+  /** When its page last answered, Unix ms. */
+  checkedAt?: number;
+  /** Failed checks in a row: the wait before the next one doubles with each. */
+  failures: number;
+  /** When its page is read next, Unix ms. */
+  dueAt?: number;
+  /** True once its page answered in this launch. A saved reading is not news: a change from it never alerts. */
+  live: boolean;
   /** When the service last changed from up to anything else, Unix ms: the fallback for "for 12m". */
   downSince?: number;
+  /** A Statuspage page's open incidents, kept between checks. */
+  readonly memo: PageMemo;
 }
 
 export type View =
@@ -37,16 +47,22 @@ export interface State {
   readonly view: View;
   /** Which of the open problems the overview shows, when there is more than one. */
   readonly turn: number;
-  /** True until every page answered once: the overview says "Checking" instead of a verdict it cannot give yet. */
+  /**
+   * True until every page answered once and nothing was saved from the last launch: the overview says "Checking"
+   * instead of a verdict it cannot give yet.
+   */
   readonly firstRound: boolean;
-  /** While a round of checks the person asked for runs: how many pages answered so far. */
+  /** While a round of checks runs that the overview shows: how many of `progressTotal` pages answered so far. */
   readonly progress?: number;
+  readonly progressTotal?: number;
   readonly banner?: Banner;
   readonly now: number;
 }
 
 const WHITE = "#FFFFFFFF";
 const DIM = "#FFFFFF99";
+/** Text of a status that is no longer current. */
+const OLD = "#FFFFFF59";
 
 const TEXT_X = 16;
 const LINE_1 = 0;
@@ -81,7 +97,17 @@ const LABEL: Record<IconKind, string> = {
   pending: "Checking",
 };
 
-/** "45s", "12m", "3h", "2d". */
+/** Whether a watch's last answer is too old to show as current: it is then dimmed, or marked "old". */
+export function isOld(watch: Watch, now: number): boolean {
+  return watch.reading !== undefined && watch.checkedAt !== undefined && isStale(watch.checkedAt, now, watch.intervalMs);
+}
+
+/** A color at about a third of its strength, for a status that is no longer current. */
+function faded(color: string): string {
+  return `${color.slice(0, 7)}59`;
+}
+
+/** "45s", "12m", "3h", "26d", "9mo", "2y": at most three characters, so that "Up, known 9mo" fits the front. */
 export function ago(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   if (s < 60) return `${s}s`;
@@ -89,12 +115,32 @@ export function ago(ms: number): string {
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
   if (h < 48) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
+  const d = Math.floor(h / 24);
+  if (d < 60) return `${d}d`;
+  if (d < 730) return `${Math.floor(d / 30.44)}mo`;
+  return `${Math.floor(d / 365.25)}y`;
 }
 
 function since(watch: Watch, now: number): number | undefined {
-  const start = watch.incident?.since ?? watch.downSince;
+  const start = watch.reading?.incident?.since ?? watch.downSince;
   return start !== undefined && start <= now ? now - start : undefined;
+}
+
+/** "Up", or "Up, known 26d" while a long-running problem is open that the app does not count. */
+function upLine(watch: Watch, now: number): string {
+  const long = watch.reading?.longRunning;
+  if (!long) return "Up";
+  return long.since !== undefined && long.since <= now ? `Up, known ${ago(now - long.since)}` : "Up, known issue";
+}
+
+/** "Workers, Queues: Changes to Cloudflare Workers...": where, when the page says, and the title. */
+function incidentText(incident: Incident): string {
+  return incident.where ? `${incident.where}: ${incident.title}` : incident.title;
+}
+
+/** "25m": how long ago a watch's page last answered. */
+function age(watch: Watch, now: number): string {
+  return ago(now - (watch.checkedAt ?? now));
 }
 
 /** "Outage 12m": the label, and for how long when known. */
@@ -117,17 +163,17 @@ function text(
   return { id, type: "text", text: value, x, y, font, color, align: "top_left", ...extra };
 }
 
-function icon(id: string, kind: IconKind, display: "front" | "back", x: number, y: number): Element {
-  const data = display === "front" ? frontIcon(kind) : backIcon(kind);
+function icon(id: string, kind: IconKind, display: "front" | "back", x: number, y: number, dim = false): Element {
+  const data = display === "front" ? frontIcon(kind, dim) : backIcon(kind);
   return { id, type: "xpmbitmap", data, x, y, display, align: "top_left" };
 }
 
-/** Two lines next to a status icon: the layout of every front screen. */
-function card(kind: IconKind, first: string, firstColor: string, second: string, secondColor: string): Element[] {
+/** Two lines next to a status icon: the layout of every front screen. `old`: dimmed, no longer current. */
+function card(kind: IconKind, first: string, firstColor: string, second: string, secondColor: string, old = false): Element[] {
   return [
-    icon("f_icon", kind, "front", 1, 2),
-    text("f_line1", first, TEXT_X, LINE_1, "small", firstColor),
-    text("f_line2", second, TEXT_X, LINE_2, "small", secondColor),
+    icon("f_icon", kind, "front", 1, 2, old),
+    text("f_line1", first, TEXT_X, LINE_1, "small", old ? faded(firstColor) : firstColor),
+    text("f_line2", second, TEXT_X, LINE_2, "small", old ? OLD : secondColor),
   ];
 }
 
@@ -172,23 +218,33 @@ function overview(state: State): Element[] {
   const silent = watches.filter((w) => w.reading?.level === "unknown").length;
   if (silent === watches.length) return card("unknown", "No internet?", WHITE, "Check Wi-Fi", DIM);
 
-  // While a round the person asked for runs, a hairline on top fills; the content stays as it was.
-  const refreshing = state.progress !== undefined ? progressBar(state.progress, watches.length, 0, 1) : [];
+  // While a round runs that the person asked for, or that refreshes saved statuses, a hairline on top fills; the
+  // content stays as it was.
+  const refreshing = state.progress !== undefined ? progressBar(state.progress, state.progressTotal ?? watches.length, 0, 1) : [];
+
+  // Pages that did not answer lately: their last answer is shown, dimmed. Pages not read yet (a service turned on
+  // since the statuses were saved) are not up either.
+  const old = watches.filter((w) => w.reading?.level !== "unknown" && isOld(w, now));
+  const quiet = silent + old.length + watches.filter((w) => !w.reading).length;
 
   const open = issues(watches);
   if (open.length === 0) {
     const planned = watches.filter((w) => w.reading?.level === "maintenance");
     let second: string;
-    // About 14 characters fit next to the icon.
+    // About 13 characters fit next to the icon.
+    if (quiet === watches.length && old.length > 0) {
+      const last = Math.max(...old.map((w) => w.checkedAt ?? 0));
+      return [...card("ok", "All good", WHITE, `As of ${ago(now - last)} ago`, DIM, true), ...refreshing];
+    }
     if (planned.length === 1 && planned[0].service.name.length <= 7) second = `${planned[0].service.name} maint.`;
     else if (planned.length > 0) second = `${planned.length} maintenance`;
-    else if (silent > 0) second = `${watches.length - silent} up, ${silent} silent`;
+    else if (quiet > 0) second = `${watches.length - quiet} up, ${quiet} silent`;
     else second = `${watches.length} services up`;
     return [...card("ok", "All good", WHITE, second, DIM), ...refreshing];
   }
 
   const watch = open[state.turn % open.length];
-  const elements = card(levelOf(watch), watch.service.name, watch.service.color, statusLine(watch, now), WHITE);
+  const elements = card(levelOf(watch), watch.service.name, watch.service.color, statusLine(watch, now), WHITE, isOld(watch, now));
   if (open.length > 1) elements.push(...scrollbar(state.turn % open.length, open.length));
   return [...elements, ...refreshing];
 }
@@ -196,8 +252,13 @@ function overview(state: State): Element[] {
 function browse(state: State, index: number): Element[] {
   const watch = state.watches[index];
   const kind = levelOf(watch);
-  const second = kind === "ok" ? "Operational" : kind === "pending" ? "Checking..." : statusLine(watch, state.now);
-  return [...card(kind, watch.service.name, watch.service.color, second, WHITE), ...scrollbar(index, state.watches.length)];
+  const old = isOld(watch, state.now);
+  let second: string;
+  if (old) second = `As of ${age(watch, state.now)} ago`;
+  else if (kind === "ok") second = watch.reading?.longRunning ? upLine(watch, state.now) : "Operational";
+  else if (kind === "pending") second = "Checking...";
+  else second = statusLine(watch, state.now);
+  return [...card(kind, watch.service.name, watch.service.color, second, WHITE, old), ...scrollbar(index, state.watches.length)];
 }
 
 /** A picked-up service: lit from behind, its place in the list on the second line, as the wheel moves it. */
@@ -221,14 +282,20 @@ function detail(state: State, index: number): Element[] {
   const reading = watch.reading;
   let about: string;
   if (!reading) about = "Waiting for its status page";
-  else if (kind === "ok") about = reading.description || "All Systems Operational";
   else if (kind === "unknown") about = "Its status page did not answer";
-  else about = watch.incident?.title || reading.description || LABEL[kind];
+  else if (kind === "ok" && reading.longRunning) {
+    const long = reading.longRunning;
+    const open = long.since !== undefined && long.since <= state.now ? ` for ${ago(state.now - long.since)}` : "";
+    about = `Up. Known issue, open${open}: ${incidentText(long)}`;
+  } else if (kind === "ok") about = reading.description || "All Systems Operational";
+  else about = reading.incident ? incidentText(reading.incident) : reading.description || LABEL[kind];
+  const old = isOld(watch, state.now);
+  if (old) about = `Last answer ${age(watch, state.now)} ago. ${about}`;
 
   const lasting = kind === "ok" || kind === "pending" || kind === "unknown" ? undefined : since(watch, state.now);
   const elements = [
-    icon("f_icon", kind, "front", 1, 2),
-    text("f_line1", watch.service.name, TEXT_X, LINE_1, "small", watch.service.color),
+    icon("f_icon", kind, "front", 1, 2, old),
+    text("f_line1", watch.service.name, TEXT_X, LINE_1, "small", old ? faded(watch.service.color) : watch.service.color),
     text("f_line2", about, TEXT_X, LINE_2, "small", WHITE, {
       width: 72 - TEXT_X - 1,
       scroll_rate: 900,
@@ -267,7 +334,12 @@ function back(state: State): Element[] {
   const { watches, now } = state;
   const listedFirst = problems(watches);
   const loud = issues(watches).length;
-  const summary = state.firstRound ? "CHECKING" : loud === 0 ? "ALL GOOD" : loud === 1 ? "1 ISSUE" : `${loud} ISSUES`;
+  const answered = watches.filter((w) => w.reading && w.reading.level !== "unknown");
+  const allOld = answered.length > 0 && answered.every((w) => isOld(w, now));
+  let summary: string;
+  if (state.firstRound) summary = "CHECKING";
+  else if (allOld) summary = "OLD DATA";
+  else summary = loud === 0 ? "ALL GOOD" : loud === 1 ? "1 ISSUE" : `${loud} ISSUES`;
 
   const elements: Element[] = [
     { ...text("b_title", "STATUS CHECK", 2, 1, "small", "#888888FF"), display: "back" },
@@ -283,11 +355,14 @@ function back(state: State): Element[] {
   listed.forEach((watch, i) => {
     const y = 15 + i * ROW_H;
     const kind = levelOf(watch);
-    const attention = kind === "minor" || kind === "major" || kind === "critical" || kind === "unknown";
+    const old = isOld(watch, now);
+    const attention = !old && (kind === "minor" || kind === "major" || kind === "critical" || kind === "unknown");
+    // A status that is no longer current says how old it is instead of what it was; its icon still shows that.
+    const state = old ? `old, ${age(watch, now)}` : kind === "ok" ? upLine(watch, now) : statusLine(watch, now);
     elements.push(
       icon(`b_icon${i}`, kind, "back", 3, y + 1),
-      { ...text(`b_name${i}`, watch.service.name, 14, y, "small", attention ? "#FFFFFFFF" : "#AAAAAAFF"), display: "back" },
-      { ...text(`b_state${i}`, kind === "ok" ? "Up" : statusLine(watch, now), BACK_W - 2, y, "small", attention ? "#FFFFFFFF" : "#777777FF"), display: "back", align: "top_right" },
+      { ...text(`b_name${i}`, watch.service.name, 14, y, "small", attention ? "#FFFFFFFF" : old ? "#777777FF" : "#AAAAAAFF"), display: "back" },
+      { ...text(`b_state${i}`, state, BACK_W - 2, y, "small", attention ? "#FFFFFFFF" : "#777777FF"), display: "back", align: "top_right" },
     );
   });
   if (overflow) {

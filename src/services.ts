@@ -1,11 +1,12 @@
 /**
  * The services the app can watch. Every one publishes a public status page that answers without a redirect:
- * Atlassian Statuspage (and incident.io pages that keep its API) at `<base>/api/v2/status.json`, or Slack's own API.
+ * Atlassian Statuspage (and incident.io pages that keep its API) at `<base>/api/v2/status.json`, Slack's own API, or
+ * the public feeds of AWS, Google Cloud and Azure.
  *
  * Colors are the services' brand colors, brightened where the original is too dark to read on the LED matrix.
  */
 
-export type Kind = "statuspage" | "slack";
+export type Kind = "statuspage" | "slack" | "aws" | "gcp" | "azure";
 
 export interface Service {
   /** Settings field id: lower-case letters, digits and `_`. */
@@ -14,7 +15,7 @@ export interface Service {
   readonly name: string;
   /** Brand color, #RRGGBBAA. */
   readonly color: string;
-  /** Base address of the status page, https, no trailing slash. */
+  /** Base address of the status page, https, no trailing slash; for AWS, Google Cloud and Azure the feed itself. */
   readonly base: string;
   readonly kind: Kind;
 }
@@ -34,6 +35,11 @@ export const GROUPS: Record<string, readonly Service[]> = {
     { id: "render", name: "Render", color: "#B57BFFFF", base: "https://status.render.com", kind: "statuspage" },
     { id: "sentry", name: "Sentry", color: "#B48AE0FF", base: "https://status.sentry.io", kind: "statuspage" },
     { id: "bitbucket", name: "Bitbucket", color: "#4C9AFFFF", base: "https://bitbucket.status.atlassian.com", kind: "statuspage" },
+  ],
+  cloud: [
+    { id: "aws", name: "AWS", color: "#FF9900FF", base: "https://health.aws.amazon.com/public/currentevents", kind: "aws" },
+    { id: "gcp", name: "Google Cloud", color: "#5B9BFFFF", base: "https://status.cloud.google.com/incidents.json", kind: "gcp" },
+    { id: "azure", name: "Azure", color: "#3AA0F3FF", base: "https://azure.status.microsoft/en-us/status/feed/", kind: "azure" },
   ],
   ai: [
     { id: "openai", name: "OpenAI", color: "#FFFFFFFF", base: "https://status.openai.com", kind: "statuspage" },
@@ -80,6 +86,19 @@ export const DEFAULT_IDS: readonly string[] = [
   "slack",
   "zoom",
 ];
+
+/**
+ * The cloud feeds are big (AWS and Google Cloud answer with about 300 KB, where a status page answers with a few
+ * hundred bytes), so they are read no more often than this, whatever the person chose.
+ */
+export const FEED_MIN_INTERVAL_MS = 5 * 60_000;
+
+/** How often a service is read when the person chose to check every `intervalMs`. */
+export function intervalFor(service: Service, intervalMs: number): number {
+  return service.kind === "aws" || service.kind === "gcp" || service.kind === "azure"
+    ? Math.max(intervalMs, FEED_MIN_INTERVAL_MS)
+    : intervalMs;
+}
 
 /** The id of the person's own status page. */
 export const CUSTOM_ID = "custom";
